@@ -27,6 +27,9 @@
   let completed = false;
   let archiveDay;
   let archiveCount;
+  let activeDay;
+  let dailyRolledOver = false;
+  let midnightTimer;
 
   function labelDate(day) {
     return dateFormat.format(new Date(day + "T00:00:00Z"));
@@ -71,7 +74,8 @@
       text = "Best " + best.caught + "/" + puzzle.bugs.length + " in " + testsLabel(best.tests);
       if (best.first) text += " · First run " + best.first.caught + "/" + puzzle.bugs.length;
     }
-    element("daily-status").textContent = text;
+    const notice = dailyRolledOver ? "A new puzzle is ready. Select Daily to play it." : "";
+    element("daily-status").textContent = [notice, text].filter(Boolean).join(" ");
   }
 
   function shareURL() {
@@ -132,15 +136,48 @@
     if (focus) cases.querySelector("button").focus();
   }
 
+  function updatePuzzleMode(today) {
+    const isDaily = date === today;
+    const kind = date ? isDaily ? "Daily puzzle" : "Archive puzzle" : "Practice puzzle";
+    element("shift").textContent = date ? kind + " · " + labelDate(date) : kind;
+    element("daily").setAttribute("aria-pressed", String(isDaily));
+    element("practice").setAttribute("aria-pressed", String(!date));
+    element("archive-toggle").classList.toggle("view-current", Boolean(date && !isDaily));
+  }
+
+  function refreshDay(now = new Date()) {
+    const today = dayKey(now);
+    if (activeDay === today) return today;
+    const wasDaily = date === activeDay;
+    activeDay = today;
+    if (wasDaily) {
+      dailyRolledOver = true;
+      updatePuzzleMode(today);
+      updateRecord();
+      if (location.protocol !== "file:") {
+        const url = new URL(location.href);
+        url.searchParams.set("date", date);
+        history.replaceState(null, "", url);
+      }
+    }
+    return today;
+  }
+
+  function watchMidnight() {
+    const now = new Date();
+    const today = refreshDay(now);
+    // Midnight in Dubai is 20:00 UTC on the preceding Dubai date.
+    const nextMidnight = Date.parse(today + "T20:00:00Z");
+    clearTimeout(midnightTimer);
+    midnightTimer = setTimeout(watchMidnight, nextMidnight - now.getTime());
+  }
+
   function showPuzzle(item, day, { sync = true, focus = false } = {}) {
     puzzle = item;
     date = day;
-    const today = date === dayKey();
-    const kind = date ? today ? "Daily puzzle" : "Archive puzzle" : "Practice puzzle";
-    element("shift").textContent = date ? kind + " · " + labelDate(date) : kind;
-    element("daily").setAttribute("aria-pressed", String(today));
-    element("practice").setAttribute("aria-pressed", String(!date));
-    element("archive-toggle").classList.toggle("view-current", Boolean(date && !today));
+    activeDay = dayKey();
+    dailyRolledOver = false;
+    updatePuzzleMode(activeDay);
     element("practice-control").hidden = Boolean(date);
     element("puzzle-title").textContent = puzzle.title;
     element("signature").textContent = puzzle.signature;
@@ -150,7 +187,7 @@
     updateRecord();
     if (sync && location.protocol !== "file:") {
       const url = shareURL();
-      if (today) url.search = "";
+      if (date === activeDay) url.search = "";
       history.replaceState(null, "", url);
     }
   }
@@ -198,11 +235,12 @@
 
   function submit() {
     if (completed || selection.size === 0) return;
+    const runDay = refreshDay();
     const ordered = [...selection].sort((a, b) => a - b);
     const { caught, findings } = evaluate(puzzle, ordered);
     const target = bestPlan(puzzle);
     const score = { caught, tests: ordered.length };
-    const best = journal.save(storage, challengeKey(puzzle, date), score, findings.length, date === dayKey());
+    const best = journal.save(storage, challengeKey(puzzle, date), score, findings.length, date === runDay);
     element("score").textContent = caught + " of " + findings.length + " bugs caught";
     element("record").textContent = caught === target.caught && ordered.length === target.tests
       ? "You found every bug with the minimum number of tests."
@@ -276,4 +314,9 @@
   inspect.addEventListener("click", () => results.focus());
   element("share").addEventListener("click", () => copy(shareCopy.value, shareCopy, shareStatus, "Result copied."));
   element("copy-puzzle").addEventListener("click", () => copy(String(shareURL()), puzzleLink, puzzleStatus, "Puzzle link copied."));
+  window.addEventListener("pageshow", watchMidnight);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) watchMidnight();
+  });
+  watchMidnight();
 })();

@@ -19,6 +19,50 @@ screens_path = os.environ.get("TEST_SHIFT_SCREENSHOTS")
 screens = Path(screens_path) if screens_path else None
 fixed_time = datetime(2026, 12, 3, 8, tzinfo=timezone.utc)
 
+
+def check_midnight_handoff(browser, origin):
+    page = browser.new_page()
+    with page.context:
+        page.clock.install(time=datetime(2026, 12, 3, 19, 59, 30, tzinfo=timezone.utc))
+        page.goto(origin)
+        expect(page.locator("#shift")).to_have_text("Daily puzzle · Dec 3, 2026")
+        old_plan = page.evaluate("TestShift.bestPlan(TestShift.puzzleFor(TestShift.dayKey())).plan")
+        choices = page.locator("#cases button")
+        for index in old_plan:
+            choices.nth(index).click()
+
+        page.clock.fast_forward(35_000)
+        expect(page.locator("#shift")).to_have_text("Archive puzzle · Dec 3, 2026")
+        expect(page.locator("#daily")).to_have_attribute("aria-pressed", "false")
+        expect(page.locator("#daily-status")).to_contain_text("A new puzzle is ready")
+        assert page.url == urljoin(origin, "?date=2026-12-03")
+        expect(page.locator("#cases button[aria-pressed=true]")).to_have_count(len(old_plan))
+        expect(choices.nth(old_plan[0])).to_have_attribute("aria-pressed", "true")
+        page.locator("#run").click()
+        expect(page.locator("#score")).to_have_text("5 of 5 bugs caught")
+        expect(page.locator("#daily-status")).not_to_contain_text("First run")
+        assert page.locator("#share-copy").input_value().endswith("?date=2026-12-03")
+
+        page.locator("#daily").click()
+        expect(page.locator("#shift")).to_have_text("Daily puzzle · Dec 4, 2026")
+        expect(page.locator("#daily-status")).to_have_text("")
+        expect(page.locator("#results")).to_be_hidden()
+        assert page.url == origin
+        new_plan = page.evaluate("TestShift.bestPlan(TestShift.puzzleFor(TestShift.dayKey())).plan")
+        for index in new_plan:
+            choices.nth(index).click()
+        page.locator("#run").click()
+        expect(page.locator("#daily-status")).to_contain_text("First run 5/5")
+
+        page.locator("#practice").click()
+        page.locator("#mode").select_option("invoice")
+        choices.first.click()
+        page.clock.set_system_time(datetime(2026, 12, 4, 20, 0, 1, tzinfo=timezone.utc))
+        page.evaluate("window.dispatchEvent(new Event('pageshow'))")
+        expect(page.locator("#shift")).to_have_text("Practice puzzle")
+        expect(choices.first).to_have_attribute("aria-pressed", "true")
+
+
 with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=site_dir)) as server:
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -27,6 +71,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=site_
     errors = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome")
+        check_midnight_handoff(browser, origin)
         page = browser.new_page(viewport={"width": 1440, "height": 960})
         page.clock.set_fixed_time(fixed_time)
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -141,4 +186,4 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=site_
     server.shutdown()
     thread.join()
 
-print("Browser checks passed: keyboard controls, coverage, optimal set, sharing, first-run records, archive, mobile, and reduced motion")
+print("Browser checks passed: midnight handoff, keyboard controls, coverage, optimal set, sharing, first-run records, archive, mobile, and reduced motion")
