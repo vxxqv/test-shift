@@ -20,6 +20,36 @@ screens = Path(screens_path) if screens_path else None
 fixed_time = datetime(2026, 12, 3, 8, tzinfo=timezone.utc)
 
 
+def check_copy_handoff(browser, origin):
+    page = browser.new_page()
+    with page.context:
+        page.add_init_script("""
+            Object.defineProperty(navigator, "clipboard", {
+              value: {
+                writeText: () => new Promise((resolve, reject) => {
+                  window.copySucceeded = resolve;
+                  window.copyFailed = () => reject(new Error("Clipboard denied"));
+                })
+              }
+            });
+        """)
+        page.goto(urljoin(origin, "?practice=invoice"))
+        page.locator("#copy-puzzle").click()
+        page.locator("#mode").select_option("loot")
+        page.evaluate("copyFailed()")
+        expect(page.locator("#puzzle-link")).to_be_hidden(timeout=1000)
+        expect(page.locator("#puzzle-status")).to_have_text("")
+
+        page.locator("#copy-puzzle").click()
+        page.evaluate("copyFailed()")
+        expect(page.locator("#puzzle-link")).to_be_visible()
+        assert page.locator("#puzzle-link").input_value().endswith("?practice=loot")
+        page.locator("#copy-puzzle").click()
+        page.evaluate("copySucceeded()")
+        expect(page.locator("#puzzle-link")).to_be_hidden()
+        expect(page.locator("#puzzle-status")).to_have_text("Puzzle link copied.")
+
+
 def check_midnight_handoff(browser, origin):
     page = browser.new_page()
     with page.context:
@@ -71,6 +101,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=site_
     errors = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome")
+        check_copy_handoff(browser, origin)
         check_midnight_handoff(browser, origin)
         page = browser.new_page(viewport={"width": 1440, "height": 960})
         page.clock.set_fixed_time(fixed_time)

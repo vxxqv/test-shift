@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.2
+
+- Keep delayed clipboard feedback with its original puzzle when switching boards.
+- Hide the manual copy field once a clipboard retry succeeds.
+
 ## v0.2.1
 
 - At midnight in Dubai, an open tab labels the previous puzzle as archived

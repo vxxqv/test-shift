@@ -30,6 +30,7 @@
   let activeDay;
   let dailyRolledOver = false;
   let midnightTimer;
+  let viewRevision = 0;
 
   function labelDate(day) {
     return dateFormat.format(new Date(day + "T00:00:00Z"));
@@ -124,6 +125,7 @@
   }
 
   function reset({ focus = false } = {}) {
+    viewRevision++;
     selection.clear();
     completed = false;
     results.hidden = true;
@@ -266,10 +268,14 @@
   }
 
   async function copy(value, fallback, status, success) {
+    const requestView = viewRevision;
     try {
       await navigator.clipboard.writeText(value);
+      if (requestView !== viewRevision) return;
+      fallback.hidden = true;
       status.textContent = success;
     } catch {
+      if (requestView !== viewRevision) return;
       fallback.value = value;
       fallback.hidden = false;
       fallback.focus();
