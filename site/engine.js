@@ -10,7 +10,7 @@
   const slug = (label, max) => label.trim().toLowerCase().replace(/ +/g, "-").slice(0, max).replace(/-$/, "");
   const rises = (readings, delta) => readings.filter((n, i) => i > 0 && n - readings[i - 1] >= delta).length;
 
-  const puzzles = [
+  const originalPuzzles = [
     {
       id: "invoice", title: "Invoice cents", signature: "invoice(units, priceInCents, member)",
       rules: [
@@ -167,6 +167,10 @@
       ],
     },
   ];
+  const addedPuzzles = typeof module === "object" && module.exports ? require("./puzzles.js") : scope.TestShiftExtra;
+  const puzzles = [...originalPuzzles, ...addedPuzzles];
+  const expandedRotation = [...addedPuzzles, ...originalPuzzles];
+  const cutoverDay = Date.parse("2026-11-30T00:00:00Z") / 86_400_000;
   const budget = 3;
   const calendar = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Dubai", year: "numeric", month: "2-digit", day: "2-digit",
@@ -179,7 +183,9 @@
 
   function puzzleFor(day) {
     const index = Math.floor(Date.parse(day + "T00:00:00Z") / 86_400_000);
-    return puzzles[((index % puzzles.length) + puzzles.length) % puzzles.length];
+    if (index >= cutoverDay) return expandedRotation[(index - cutoverDay) % expandedRotation.length];
+    // Retain the published answers for all v0.1 daily links.
+    return originalPuzzles[((index % originalPuzzles.length) + originalPuzzles.length) % originalPuzzles.length];
   }
 
   function evaluate(puzzle, chosen) {
@@ -192,29 +198,39 @@
       return { index, args, expected: puzzle.solve(...args) };
     });
     const findings = puzzle.bugs.map(([name, faulty, explanation]) => {
-      const witness = cases.find(entry => faulty(...entry.args) !== entry.expected);
-      return { name, explanation, witness, actual: witness ? faulty(...witness.args) : null };
+      const comparisons = cases.map(entry => {
+        const actual = faulty(...entry.args);
+        return { ...entry, actual, failed: actual !== entry.expected };
+      });
+      const first = comparisons.find(entry => entry.failed);
+      const witness = first && { index: first.index, args: first.args, expected: first.expected };
+      return { name, explanation, witness, actual: first ? first.actual : null, comparisons };
     });
     return { caught: findings.filter(bug => bug.witness).length, findings };
   }
 
-  function ideal(puzzle) {
+  function bestPlan(puzzle) {
     let caught = 0;
-    let tests = 0;
+    let plan = [];
     function search(first, chosen) {
       const next = evaluate(puzzle, chosen).caught;
-      if (next > caught || next === caught && chosen.length < tests) {
+      if (next > caught || next === caught && chosen.length < plan.length) {
         caught = next;
-        tests = chosen.length;
+        plan = chosen;
       }
       if (chosen.length === budget) return;
       for (let i = first; i < puzzle.inputs.length; i++) search(i + 1, [...chosen, i]);
     }
     search(0, []);
+    return { caught, tests: plan.length, plan };
+  }
+
+  function ideal(puzzle) {
+    const { caught, tests } = bestPlan(puzzle);
     return { caught, tests };
   }
 
-  const api = { puzzles, budget, dayKey, puzzleFor, evaluate, ideal };
+  const api = { puzzles, budget, dayKey, puzzleFor, evaluate, ideal, bestPlan };
   if (typeof module === "object" && module.exports) module.exports = api;
   else scope.TestShift = api;
 })(typeof window === "object" ? window : undefined);

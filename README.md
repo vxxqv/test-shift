@@ -12,13 +12,18 @@ bugs visible.
 1. Read the specification and choose up to three test inputs.
 2. Run the tests. A bug is caught when the faulty implementation returns a
    different result from the reference implementation.
-3. Check the expected and actual values for each caught bug. Try again with
-   fewer inputs or copy a result with a link to that day's puzzle.
+3. Use the coverage table to see which input caught each bug. Open a bug
+   to compare its actual output with the expected result. Reveal one
+   optimal set if you want to see the fewest inputs that could work.
 
-The seven puzzles cover invoice rounding, time windows, retries, pagination,
-quota refunds, label formatting and adjacent readings. The daily puzzle
-changes at midnight in Dubai. You can open any of the puzzles in practice
-mode. Your best score for each challenge is stored in your browser.
+There are 21 practice puzzles, including a goblin loot split, an overnight
+curfew, a packing robot, and a zigzag seat map. The daily rotation changes at
+midnight in Dubai. Open **Archive** to play an earlier date, or copy a puzzle
+link before playing so a friend gets the same inputs.
+
+Your first daily run and best score are stored in your browser. A streak
+counts consecutive daily puzzles fully cleared on their opening days.
+Archive replays can improve your best score for that date.
 
 ## Run locally
 
@@ -31,10 +36,21 @@ Node.js 24 runs the dependency-free tests.
 node --test
 ```
 
+The browser regression check uses Python and Google Chrome. It exercises
+keyboard input, the coverage report, result sharing, archived dates, saved
+scores, and the mobile layout.
+
+```sh
+python -m pip install playwright==1.65.2
+python test/browser_check.py
+```
+
 ## Add a puzzle
 
 See [the puzzle authoring guide](CONTRIBUTING.md) for the data format and the
 coverage test each puzzle must pass.
+
+See the [changelog](CHANGELOG.md) for game and site updates.
 
 ## License
 
