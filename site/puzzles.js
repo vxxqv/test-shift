@@ -25,6 +25,11 @@
     return (10 - weighted % 10) % 10;
   }
 
+  function trail(startA, endA, startB, endB) {
+    const overlap = Math.max(0, Math.min(endA, endB) - Math.max(startA, startB));
+    return endA - startA + endB - startB - overlap;
+  }
+
   const extras = [
     {
       id: "loot", title: "Goblin loot split", signature: "loot(total, players, seat)",
@@ -137,6 +142,27 @@
           "The amount missing from the next multiple is the complement of the remainder."],
         ["Dropped the first digit", digits => checksum(digits.slice(1)),
           "All digits participate in the weighted sum."],
+      ],
+    },
+    {
+      id: "trail", title: "Trail repair", signature: "trail(startA, endA, startB, endB)",
+      rules: [
+        "Two crews cover segments along the same trail. Each segment includes its start and excludes its end.",
+        "Return the combined length. Count overlapping distance once and leave gaps out.",
+      ],
+      solve: trail,
+      inputs: [[4, 9, 1, 7], [1, 4, 7, 9], [0, 2, 2, 5], [0, 8, 2, 3], [1, 4, 1, 4], [2, 2, 3, 5], [0, 8, 1, 9]],
+      bugs: [
+        ["Counted shared distance twice", (a, b, c, d) => b - a + d - c,
+          "The overlap belongs to both crews but counts once."],
+        ["Repaired gaps between the crews", (a, b, c, d) => Math.max(b, d) - Math.min(a, c),
+          "Uncovered distance between two separate segments is outside the total."],
+        ["Included both endpoints", (a, b, c, d) => trail(a, b + 1, c, d + 1),
+          "End positions are already excluded from the measured length."],
+        ["Assumed A always begins first", (a, b, c, d) => b - a + d - c - Math.max(0, Math.min(b, d) - c),
+          "An overlap begins at whichever start position is later."],
+        ["Dropped all of the second segment", (a, b, c, d) => Math.min(b, d) > Math.max(a, c) ? b - a : trail(a, b, c, d),
+          "Partial overlaps still leave new distance for the second crew."],
       ],
     },
   ];
