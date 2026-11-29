@@ -61,6 +61,11 @@
     return best;
   }
 
+  function panel(row, start, width) {
+    return [...row].map((lamp, index) =>
+      index < start || index >= start + width ? lamp : lamp === "#" ? "." : "#").join("");
+  }
+
   const extras = [
     {
       id: "loot", title: "Goblin loot split", signature: "loot(total, players, seat)",
@@ -287,6 +292,27 @@
         }, "The longest run may come later."],
         ["Required at least two matches", (t, s) => longest(t, s) === 1 ? 0 : longest(t, s),
           "A single matching symbol is a run of length one."],
+      ],
+    },
+    {
+      id: "lights", title: "Backstage light strip", signature: "panel(row, start, width)",
+      rules: [
+        "Flip every lamp in the zero-based interval from start to start + width, excluding the end.",
+        "Use # for a lit lamp and a period for an unlit lamp. Ignore positions outside the row and keep its length.",
+      ],
+      solve: panel,
+      inputs: [[".#..#", -2, 4], ["..#.", 1, 2], ["#..#", 3, 5], ["#..#", 0, 0], ["....", 0, 4], ["###", 1, 1], ["", 0, 3]],
+      bugs: [
+        ["Included the end lamp", (r, s, n) => panel(r, s, n + 1),
+          "The first lamp after the selected interval is untouched."],
+        ["Set every selected lamp on", (r, s, n) => [...r].map((lamp, i) => i >= s && i < s + n ? "#" : lamp).join(""),
+          "Switching a lit lamp should turn it off."],
+        ["Shifted negative starts to zero", (r, s, n) => panel(r, Math.max(0, s), n),
+          "Clip the interval to the row without moving its end."],
+        ["Skipped the first selected lamp", (r, s, n) => panel(r, s + 1, Math.max(0, n - 1)),
+          "The start position belongs to the interval."],
+        ["Left the final lamp untouched", (r, s, n) => r ? panel(r, s, n).slice(0, -1) + r.at(-1) : "",
+          "The final lamp can be selected like any other lamp."],
       ],
     },
   ];
