@@ -21,16 +21,28 @@ jobs:
         with:
           node-version: 24
       - run: node --check site/game.js
+      - run: node --check site/report.js
       - run: node --test
+
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - run: python -m pip install playwright==1.65.2
+      - run: python test/browser_check.py
 
   publish:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: test
+    needs: [test, browser]
     runs-on: ubuntu-latest
     concurrency:
       group: pages
       cancel-in-progress: false
     permissions:
+      actions: read
       pages: write
       id-token: write
       contents: read
@@ -42,5 +54,18 @@ jobs:
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
         with:
           path: site
+      - name: Wait for the uploaded Pages artifact to be indexed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in {1..8}; do
+            count="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq '.total_count')" || count=0
+            if [ "$count" = 1 ]; then
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "The Pages artifact did not become available."
+          exit 1
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
