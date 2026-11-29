@@ -4,6 +4,11 @@
     return Math.floor(total / players) + (seat < total % players ? 1 : 0);
   }
 
+  function quiet(hour, start, end) {
+    if (start <= end) return hour >= start && hour < end;
+    return hour >= start || hour < end;
+  }
+
   const extras = [
     {
       id: "loot", title: "Goblin loot split", signature: "loot(total, players, seat)",
@@ -24,6 +29,27 @@
           "A seat index below zero is invalid."],
         ["Distributed one extra coin too many", (t, p, s) => loot(t, p, s) + (p > 0 && s === t % p ? 1 : 0),
           "When the remainder is two, only seats zero and one get an extra."],
+      ],
+    },
+    {
+      id: "quiet", title: "Quiet hours", signature: "quiet(hour, start, end)",
+      rules: [
+        "Quiet hours include the start hour and exclude the end hour. A start later than the end wraps past midnight.",
+        "When the start and end are the same, the window is empty.",
+      ],
+      solve: quiet,
+      inputs: [[22, 22, 6], [0, 22, 6], [6, 22, 6], [4, 4, 4], [5, 3, 8], [14, 22, 6], [3, 3, 8]],
+      bugs: [
+        ["Excluded the opening hour", (h, s, e) => h !== s && quiet(h, s, e),
+          "The first hour belongs to the quiet window."],
+        ["Included the closing hour", (h, s, e) => h === e || quiet(h, s, e),
+          "The closing hour is already outside the quiet window."],
+        ["Refused overnight windows", (h, s, e) => s <= e && quiet(h, s, e),
+          "An overnight window has hours on both sides of midnight."],
+        ["Ignored hours after midnight", (h, s, e) => s > e ? h >= s : quiet(h, s, e),
+          "The next morning can still be inside the quiet window."],
+        ["Treated equal bounds as all day", (h, s, e) => s === e || quiet(h, s, e),
+          "Identical start and end hours represent an empty window."],
       ],
     },
   ];
