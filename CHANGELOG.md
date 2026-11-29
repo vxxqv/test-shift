@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.3
+
+- Preserve selected tests, results, and open result details when reopening the same Daily or Practice challenge.
+
 ## v0.2.2
 
 - Keep delayed clipboard feedback with its original puzzle when switching boards.

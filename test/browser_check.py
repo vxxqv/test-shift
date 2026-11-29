@@ -93,6 +93,49 @@ def check_midnight_handoff(browser, origin):
         expect(choices.first).to_have_attribute("aria-pressed", "true")
 
 
+def check_reopening_challenge(browser, origin):
+    page = browser.new_page(viewport={"width": 1280, "height": 840})
+    with page.context:
+        page.clock.set_fixed_time(fixed_time)
+        page.goto(urljoin(origin, "?date=2026-12-03"))
+        choices = page.locator("#cases button")
+        choices.nth(2).press("Space")
+        choices.nth(3).press("Space")
+
+        page.locator("#daily").press("Enter")
+        expect(page.locator("#budget")).to_have_text("2 / 3 selected")
+        expect(choices.nth(2)).to_have_attribute("aria-pressed", "true")
+        expect(choices.nth(3)).to_have_attribute("aria-pressed", "true")
+        assert page.url == origin
+
+        page.locator("#archive-toggle").press("Enter")
+        page.locator("#archive-list button").first.press("Enter")
+        expect(page.get_by_role("dialog")).to_be_hidden()
+        expect(page.locator("#budget")).to_have_text("2 / 3 selected")
+
+        puzzle_id = page.evaluate("TestShift.puzzleFor(TestShift.dayKey()).id")
+        page.locator("#practice").press("Enter")
+        page.locator("#mode").select_option(puzzle_id)
+        expect(page.locator("#mode")).to_have_value(puzzle_id)
+        expect(page.locator("#budget")).to_have_text("0 / 3 selected")
+        choices.nth(2).press("Space")
+        page.locator("#run").press("Enter")
+        page.locator("#solution summary").press("Space")
+        page.locator("#practice").press("Enter")
+        expect(page.locator("#results")).to_be_visible()
+        expect(page.locator("#solution")).to_have_attribute("open", "")
+        expect(choices.nth(2)).to_have_attribute("aria-pressed", "true")
+        assert page.url == urljoin(origin, "?practice=" + puzzle_id)
+
+        page.locator("#restart").press("Enter")
+        expect(page.locator("#results")).to_be_hidden()
+        expect(page.locator("#budget")).to_have_text("0 / 3 selected")
+        choices.nth(2).press("Space")
+        page.locator("#daily").press("Enter")
+        expect(page.locator("#budget")).to_have_text("0 / 3 selected")
+        assert page.url == origin
+
+
 with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=site_dir)) as server:
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -103,6 +146,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=site_
         browser = pw.chromium.launch(channel="chrome")
         check_copy_handoff(browser, origin)
         check_midnight_handoff(browser, origin)
+        check_reopening_challenge(browser, origin)
         page = browser.new_page(viewport={"width": 1440, "height": 960})
         page.clock.set_fixed_time(fixed_time)
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -197,6 +241,9 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=site_
         assert mobile.eval_on_selector("#results", "el => getComputedStyle(el).animationName") == "none"
         mobile.set_viewport_size({"width": 320, "height": 640})
         assert mobile.evaluate("document.documentElement.scrollWidth === innerWidth")
+        mobile.locator("#practice").tap()
+        expect(mobile.locator("#results")).to_be_visible()
+        expect(mobile.locator("#budget")).to_have_text("1 / 3 selected")
         mobile.locator("#archive-toggle").tap()
         expect(mobile.get_by_role("dialog")).to_be_visible()
         mobile.get_by_role("button", name="Close archive").tap()
@@ -217,4 +264,4 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=site_
     server.shutdown()
     thread.join()
 
-print("Browser checks passed: midnight handoff, keyboard controls, coverage, optimal set, sharing, first-run records, archive, mobile, and reduced motion")
+print("Browser checks passed: midnight handoff, keyboard controls, reopening a challenge, coverage, optimal set, sharing, first-run records, archive, mobile, and reduced motion")
