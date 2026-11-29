@@ -175,17 +175,22 @@
   }
 
   function showPuzzle(item, day, { sync = true, focus = false } = {}) {
-    puzzle = item;
-    date = day;
-    activeDay = dayKey();
-    dailyRolledOver = false;
-    updatePuzzleMode(activeDay);
-    element("practice-control").hidden = Boolean(date);
-    element("puzzle-title").textContent = puzzle.title;
-    element("signature").textContent = puzzle.signature;
-    element("rules").replaceChildren(...puzzle.rules.map(rule => make("li", rule)));
-    renderCases();
-    reset({ focus });
+    const sameChallenge = puzzle && challengeKey(puzzle, date) === challengeKey(item, day);
+    if (sameChallenge) {
+      refreshDay();
+    } else {
+      puzzle = item;
+      date = day;
+      activeDay = dayKey();
+      dailyRolledOver = false;
+      updatePuzzleMode(activeDay);
+      element("practice-control").hidden = Boolean(date);
+      element("puzzle-title").textContent = puzzle.title;
+      element("signature").textContent = puzzle.signature;
+      element("rules").replaceChildren(...puzzle.rules.map(rule => make("li", rule)));
+      renderCases();
+      reset({ focus });
+    }
     updateRecord();
     if (sync && location.protocol !== "file:") {
       const url = shareURL();
