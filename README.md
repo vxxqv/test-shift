@@ -3,9 +3,9 @@
 Three test cases. Five faulty implementations. Pick the inputs that make the
 bugs visible.
 
-**[Play today's puzzle](https://test-shift.vercel.app/)** · [GitHub Pages mirror](https://vxxqv.github.io/test-shift/)
+**[Play today's puzzle](https://test-shift-pi.vercel.app/)** · [GitHub Pages mirror](https://vxxqv.github.io/test-shift/)
 
-[![Test Shift shows the invoice rules next to seven candidate test inputs](docs/preview.png)](https://test-shift.vercel.app/)
+[![Test Shift shows the invoice rules next to seven candidate test inputs](docs/preview.png)](https://test-shift-pi.vercel.app/)
 
 ## How to play
 
