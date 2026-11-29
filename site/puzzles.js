@@ -43,6 +43,14 @@
     return count;
   }
 
+  function averageMiddle(sorted) {
+    if (sorted.length === 0) return null;
+    const middle = Math.floor(sorted.length / 2);
+    return sorted.length % 2 === 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle];
+  }
+
+  const median = readings => averageMiddle([...readings].sort((a, b) => a - b));
+
   const extras = [
     {
       id: "loot", title: "Goblin loot split", signature: "loot(total, players, seat)",
@@ -219,6 +227,27 @@
           "Unfilled space in separate boxes cannot be combined."],
         ["Opened a box for no items", (w, cap) => Math.max(1, boxes(w, cap)),
           "An empty shipment does not need a box."],
+      ],
+    },
+    {
+      id: "median", title: "Median meter", signature: "median(readings)",
+      rules: [
+        "Sort readings by numeric value. Return the middle value if there are an odd number of readings.",
+        "For an even number, average the two middle values without rounding. With no readings, return null.",
+      ],
+      solve: median,
+      inputs: [[[12, 2, 9, 4]], [[7]], [[]], [[9, 12, 3]], [[-4, 20]], [[10, 3, 3, 9]], [[-1, -2, -3]]],
+      bugs: [
+        ["Sorted numbers as text", r => averageMiddle([...r].sort()),
+          "As numbers, 2 comes before 12."],
+        ["Kept the original order", r => averageMiddle(r),
+          "A reading's arrival position makes no difference to the median."],
+        ["Used only the lower middle", r => r.length ? [...r].sort((a, b) => a - b)[Math.floor((r.length - 1) / 2)] : null,
+          "With an even number of readings, both middle values count."],
+        ["Rounded the result", r => r.length ? Math.round(median(r)) : null,
+          "A median can have a fractional part."],
+        ["Used zero for missing data", r => median(r) ?? 0,
+          "An absent reading is represented by null."],
       ],
     },
   ];
