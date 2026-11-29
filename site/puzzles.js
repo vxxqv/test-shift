@@ -9,6 +9,11 @@
     return hour >= start || hour < end;
   }
 
+  function track(size, position, skip) {
+    if (size === 0) return -1;
+    return ((position + skip) % size + size) % size;
+  }
+
   const extras = [
     {
       id: "loot", title: "Goblin loot split", signature: "loot(total, players, seat)",
@@ -50,6 +55,32 @@
           "The next morning can still be inside the quiet window."],
         ["Treated equal bounds as all day", (h, s, e) => s === e || quiet(h, s, e),
           "Identical start and end hours represent an empty window."],
+      ],
+    },
+    {
+      id: "playlist", title: "Infinite playlist", signature: "track(size, position, skip)",
+      rules: [
+        "Move from the current track by skip positions. A negative skip moves backward.",
+        "Track indexes start at zero and wrap around as often as needed. An empty playlist returns -1.",
+      ],
+      solve: track,
+      inputs: [[5, 4, 2], [5, 1, -3], [1, 0, 14], [0, 0, 1], [7, 2, 0], [5, 3, 17], [5, 2, -10]],
+      bugs: [
+        ["Stopped at the end of the list", (n, p, k) => n ? Math.min(n - 1, Math.max(0, p + k)) : -1,
+          "Skipping continues around the loop."],
+        ["Returned a negative track index", (n, p, k) => n ? (p + k) % n : -1,
+          "A backward skip must still return a valid track index."],
+        ["Wrapped at most once", (n, p, k) => {
+          if (!n) return -1;
+          const raw = p + k;
+          if (raw < 0) return raw + n;
+          if (raw >= n) return raw - n;
+          return raw;
+        }, "Several complete turns can be part of a single skip."],
+        ["Found a track in an empty list", (n, p, k) => n ? track(n, p, k) : 0,
+          "Track zero exists only in a nonempty playlist."],
+        ["Started every skip at track zero", (n, _p, k) => track(n, 0, k),
+          "The skip starts from the current track."],
       ],
     },
   ];
