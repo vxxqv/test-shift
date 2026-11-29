@@ -1,11 +1,10 @@
 (() => {
   "use strict";
 
-  const { budget, dayKey, evaluate, ideal, puzzleFor, puzzles } = window.TestShift;
+  const { budget, bestPlan, dayKey, evaluate, puzzleFor, puzzles } = window.TestShift;
+  const journal = window.TestShiftJournal;
   const element = id => document.getElementById(id);
-  const storageKey = "test-shift:v1:";
-  const today = dayKey();
-  const number = new Intl.NumberFormat("en-US");
+  const storage = () => localStorage;
   const dateFormat = new Intl.DateTimeFormat("en", {
     timeZone: "UTC", month: "short", day: "numeric", year: "numeric",
   });
@@ -14,26 +13,20 @@
   const results = element("results");
   const run = element("run");
   const restart = element("restart");
+  const inspect = element("inspect");
+  const archive = element("archive");
+  const archiveList = element("archive-list");
   const shareCopy = element("share-copy");
   const shareStatus = element("share-status");
-  const practicePrefix = "practice:";
-
-  const query = new URLSearchParams(location.search);
-  const requestedDay = query.get("date");
-  const practice = puzzles.find(puzzle => puzzle.id === query.get("practice"));
-  const archiveDay = validDay(requestedDay) && requestedDay !== today && requestedDay < today
-    ? requestedDay : null;
+  const puzzleLink = element("puzzle-link");
+  const puzzleStatus = element("puzzle-status");
+  const selection = new Set();
 
   let puzzle;
   let date;
   let completed = false;
-  const selection = new Set();
-
-  function validDay(day) {
-    if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
-    const parsed = new Date(day + "T00:00:00Z");
-    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day;
-  }
+  let archiveDay;
+  let archiveCount;
 
   function labelDate(day) {
     return dateFormat.format(new Date(day + "T00:00:00Z"));
@@ -50,38 +43,35 @@
     return Array.isArray(value) ? "[" + value.map(formatValue).join(", ") + "]" : JSON.stringify(value);
   }
 
-  function callWith(args, includeName) {
+  function callWith(args, includeName = true) {
     const name = includeName ? puzzle.signature.slice(0, puzzle.signature.indexOf("(")) : "";
     return name + "(" + args.map(formatValue).join(", ") + ")";
   }
 
-  function challengeKey() {
-    return date ? date + ":" + puzzle.id : practicePrefix + puzzle.id;
+  function challengeKey(item, day) {
+    return (day || "practice") + ":" + item.id;
   }
 
-  function readBest() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(storageKey + challengeKey()));
-      if (saved && Number.isInteger(saved.caught) && saved.caught >= 0
-        && saved.caught <= puzzle.bugs.length && Number.isInteger(saved.tests)
-        && saved.tests >= 1 && saved.tests <= budget) return saved;
-    } catch {
-      // The game can still run when storage is unavailable.
-    }
-    return null;
+  function readDaily(day) {
+    const item = puzzleFor(day);
+    return journal.read(storage, challengeKey(item, day), item.bugs.length);
   }
 
-  function updateBest(caught) {
-    const best = readBest();
-    const tests = selection.size;
-    if (best && (caught < best.caught || (caught === best.caught && tests >= best.tests))) return best;
-    const next = { caught, tests };
-    try {
-      localStorage.setItem(storageKey + challengeKey(), JSON.stringify(next));
-    } catch {
-      // Keep the result available for this run.
+  function currentRecord() {
+    return journal.read(storage, challengeKey(puzzle, date), puzzle.bugs.length);
+  }
+
+  function testsLabel(count) {
+    return count + (count === 1 ? " test" : " tests");
+  }
+
+  function updateRecord(best = currentRecord()) {
+    let text = "";
+    if (best) {
+      text = "Best " + best.caught + "/" + puzzle.bugs.length + " in " + testsLabel(best.tests);
+      if (best.first) text += " · First run " + best.first.caught + "/" + puzzle.bugs.length;
     }
-    return next;
+    element("daily-status").textContent = text;
   }
 
   function shareURL() {
@@ -94,16 +84,19 @@
   }
 
   function updateSelection() {
-    const available = budget - selection.size;
     element("budget").textContent = selection.size + " / " + budget + " selected";
+    [...element("budget-marks").children].forEach((mark, index) => {
+      mark.classList.toggle("filled", index < selection.size);
+    });
     cases.querySelectorAll("button").forEach(button => {
       const selected = selection.has(Number(button.dataset.index));
       button.setAttribute("aria-pressed", String(selected));
-      button.disabled = completed || (!selected && available === 0);
+      button.disabled = completed || (!selected && selection.size === budget);
     });
     run.hidden = completed;
     run.disabled = selection.size === 0;
     restart.hidden = !completed;
+    inspect.hidden = !completed;
   }
 
   function renderCases() {
@@ -115,7 +108,7 @@
       const indicator = make("span", "+", "case-indicator");
       indexLabel.setAttribute("aria-hidden", "true");
       indicator.setAttribute("aria-hidden", "true");
-      button.setAttribute("aria-label", callWith(args, true));
+      button.setAttribute("aria-label", callWith(args));
       button.append(indexLabel, make("code", callWith(args, false)), indicator);
       button.addEventListener("click", () => {
         if (selection.has(index)) selection.delete(index);
@@ -132,83 +125,155 @@
     results.hidden = true;
     shareCopy.hidden = true;
     shareStatus.textContent = "";
+    puzzleLink.hidden = true;
+    puzzleStatus.textContent = "";
+    element("solution").open = false;
     updateSelection();
     if (focus) cases.querySelector("button").focus();
   }
 
-  function loadPuzzle(writeURL = false) {
-    date = mode.value === "today" ? today : mode.value === "archive" ? archiveDay : null;
-    puzzle = date ? puzzleFor(date) : puzzles.find(item => mode.value === practicePrefix + item.id);
-    if (!puzzle) return;
-    element("shift").textContent = date ? "Daily puzzle · " + labelDate(date) : "Practice puzzle";
+  function showPuzzle(item, day, { sync = true, focus = false } = {}) {
+    puzzle = item;
+    date = day;
+    const today = date === dayKey();
+    const kind = date ? today ? "Daily puzzle" : "Archive puzzle" : "Practice puzzle";
+    element("shift").textContent = date ? kind + " · " + labelDate(date) : kind;
+    element("daily").setAttribute("aria-pressed", String(today));
+    element("practice").setAttribute("aria-pressed", String(!date));
+    element("archive-toggle").classList.toggle("view-current", Boolean(date && !today));
+    element("practice-control").hidden = Boolean(date);
     element("puzzle-title").textContent = puzzle.title;
     element("signature").textContent = puzzle.signature;
     element("rules").replaceChildren(...puzzle.rules.map(rule => make("li", rule)));
     renderCases();
-    reset();
-    if (writeURL && location.protocol !== "file:") {
+    reset({ focus });
+    updateRecord();
+    if (sync && location.protocol !== "file:") {
       const url = shareURL();
-      if (mode.value === "today") url.search = "";
+      if (today) url.search = "";
       history.replaceState(null, "", url);
     }
   }
 
+  function openDaily(focus = false) {
+    const today = dayKey();
+    showPuzzle(puzzleFor(today), today, { focus });
+  }
+
+  function openPractice(focus = false) {
+    showPuzzle(puzzles.find(item => mode.value === item.id) || puzzles[0], null, { focus });
+  }
+
+  function showArchivePage(length) {
+    for (let offset = archiveCount; offset < archiveCount + length; offset++) {
+      const day = journal.offsetDay(archiveDay, -offset);
+      const item = puzzleFor(day);
+      const record = journal.read(storage, challengeKey(item, day), item.bugs.length);
+      const row = make("li");
+      const button = make("button", undefined, "archive-choice");
+      button.type = "button";
+      button.append(make("span", day === archiveDay ? "Today" : labelDate(day), "archive-date"),
+        make("span", item.title, "archive-puzzle"));
+      if (record) button.append(make("span", record.caught + "/" + item.bugs.length, "archive-score"));
+      button.addEventListener("click", () => {
+        archive.close();
+        showPuzzle(item, day, { focus: true });
+      });
+      row.append(button);
+      archiveList.append(row);
+    }
+    archiveCount += length;
+  }
+
+  function openArchive() {
+    archiveDay = dayKey();
+    archiveCount = 0;
+    archiveList.replaceChildren();
+    const streak = journal.streak(archiveDay, readDaily);
+    element("archive-streak").textContent = streak
+      ? streak + "-day streak of full clears" : "Streaks count full clears on the day each puzzle opens.";
+    showArchivePage(7);
+    archive.showModal();
+  }
+
   function submit() {
     if (completed || selection.size === 0) return;
-    const { caught, findings } = evaluate(puzzle, [...selection]);
-    const target = ideal(puzzle);
-    const best = updateBest(caught);
-    const minTests = number.format(target.tests) + (target.tests === 1 ? " test" : " tests");
+    const ordered = [...selection].sort((a, b) => a - b);
+    const { caught, findings } = evaluate(puzzle, ordered);
+    const target = bestPlan(puzzle);
+    const score = { caught, tests: ordered.length };
+    const best = journal.save(storage, challengeKey(puzzle, date), score, findings.length, date === dayKey());
     element("score").textContent = caught + " of " + findings.length + " bugs caught";
-    element("record").textContent = "Best possible: " + target.caught + " in " + minTests
-      + ". Your best: " + best.caught + " in " + best.tests
-      + (best.tests === 1 ? " test." : " tests.");
-    element("findings").replaceChildren(...findings.map(({ name, explanation, witness, actual }) => {
-      const entry = make("li", undefined, witness ? "finding caught" : "finding missed");
-      const heading = make("div", undefined, "finding-head");
-      heading.append(make("h3", name), make("span", witness ? "Caught" : "Missed", "outcome"));
-      entry.append(heading, make("p", explanation));
-      if (witness) {
-        const detail = make("div", undefined, "witness");
-        detail.append(make("code", callWith(witness.args, true)),
-          make("span", "Expected " + JSON.stringify(witness.expected) + " · Got " + JSON.stringify(actual)));
-        entry.append(detail);
-      }
-      return entry;
+    element("record").textContent = caught === target.caught && ordered.length === target.tests
+      ? "You found every bug with the minimum number of tests."
+      : "All " + target.caught + " bugs can be caught in " + testsLabel(target.tests) + ".";
+    window.TestShiftReport.render(element("coverage"), element("findings"), findings, callWith, formatValue);
+    element("solution-description").textContent = "This set catches all " + target.caught
+      + " bugs in " + testsLabel(target.tests) + ".";
+    element("solution-cases").replaceChildren(...target.plan.map(index => {
+      const line = make("li");
+      line.append(make("code", callWith(puzzle.inputs[index])));
+      return line;
     }));
     const day = date ? labelDate(date) : puzzle.title + " practice";
-    const tests = selection.size + (selection.size === 1 ? " test" : " tests");
-    shareCopy.value = ["Test Shift · " + day,
-      caught + "/" + findings.length + " bugs caught in " + tests,
+    const strip = "■".repeat(caught) + "□".repeat(findings.length - caught);
+    shareCopy.value = ["Test Shift · " + day, strip,
+      caught + "/" + findings.length + " bugs caught in " + testsLabel(ordered.length),
       String(shareURL())].join("\n");
     completed = true;
     results.hidden = false;
+    updateRecord(best);
     updateSelection();
     results.focus();
   }
 
-  async function copyResult() {
+  async function copy(value, fallback, status, success) {
     try {
-      await navigator.clipboard.writeText(shareCopy.value);
-      shareStatus.textContent = "Result copied.";
+      await navigator.clipboard.writeText(value);
+      status.textContent = success;
     } catch {
-      shareCopy.hidden = false;
-      shareCopy.focus();
-      shareCopy.select();
-      shareStatus.textContent = "Copy the selected result.";
+      fallback.value = value;
+      fallback.hidden = false;
+      fallback.focus();
+      fallback.select();
+      status.textContent = "Copy the selected text.";
     }
   }
 
-  mode.append(new Option("Today", "today"));
-  if (archiveDay) mode.append(new Option("Daily · " + labelDate(archiveDay), "archive"));
-  const group = make("optgroup");
-  group.label = "Practice";
-  group.append(...puzzles.map(item => new Option(item.title, practicePrefix + item.id)));
-  mode.append(group);
-  mode.value = practice ? practicePrefix + practice.id : archiveDay ? "archive" : "today";
-  mode.addEventListener("change", () => loadPuzzle(true));
+  const groups = {
+    start: make("optgroup"),
+    more: make("optgroup"),
+  };
+  groups.start.label = "Start with these";
+  groups.more.label = "More puzzles";
+  for (const [index, item] of puzzles.entries()) {
+    (index < 7 ? groups.start : groups.more).append(new Option(item.title, item.id));
+  }
+  mode.append(groups.start, groups.more);
+  const query = new URLSearchParams(location.search);
+  const requested = query.get("date");
+  const requestedPractice = puzzles.find(item => item.id === query.get("practice"));
+  const today = dayKey();
+  if (requestedPractice) {
+    mode.value = requestedPractice.id;
+    showPuzzle(requestedPractice, null, { sync: false });
+  } else {
+    const startDay = journal.validDay(requested) && requested <= today ? requested : today;
+    showPuzzle(puzzleFor(startDay), startDay, { sync: false });
+  }
+
+  mode.addEventListener("change", () => openPractice());
+  element("daily").addEventListener("click", () => openDaily(true));
+  element("practice").addEventListener("click", () => openPractice(true));
+  element("archive-toggle").addEventListener("click", openArchive);
+  element("older").addEventListener("click", () => {
+    const firstNew = archiveCount;
+    showArchivePage(7);
+    archiveList.children[firstNew].querySelector("button").focus();
+  });
   run.addEventListener("click", submit);
   restart.addEventListener("click", () => reset({ focus: true }));
-  element("share").addEventListener("click", copyResult);
-  loadPuzzle();
+  inspect.addEventListener("click", () => results.focus());
+  element("share").addEventListener("click", () => copy(shareCopy.value, shareCopy, shareStatus, "Result copied."));
+  element("copy-puzzle").addEventListener("click", () => copy(String(shareURL()), puzzleLink, puzzleStatus, "Puzzle link copied."));
 })();
