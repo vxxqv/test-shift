@@ -14,6 +14,12 @@
     return ((position + skip) % size + size) % size;
   }
 
+  function priority(a, b) {
+    if (a[0] !== b[0]) return a[0] > b[0] ? "A" : "B";
+    if (a[1] !== b[1]) return a[1] < b[1] ? "A" : "B";
+    return a[2] <= b[2] ? "A" : "B";
+  }
+
   const extras = [
     {
       id: "loot", title: "Goblin loot split", signature: "loot(total, players, seat)",
@@ -81,6 +87,30 @@
           "Track zero exists only in a nonempty playlist."],
         ["Started every skip at track zero", (n, _p, k) => track(n, 0, k),
           "The skip starts from the current track."],
+      ],
+    },
+    {
+      id: "priority", title: "Ticket triage", signature: "priority(A, B)",
+      rules: [
+        "Each ticket is [urgency, arrival, ID]. Return A or B. Higher urgency wins, then earlier arrival.",
+        "If both tie, choose the alphabetically earlier ID. Completely identical tickets return A.",
+      ],
+      solve: priority,
+      inputs: [[[2, 1, "a"], [3, 10, "z"]], [[4, 10, "a"], [4, 7, "z"]], [[4, 7, "z"], [4, 7, "a"]],
+        [[9, 10, "p"], [2, 1, "q"]], [[1, 10, "x"], [1, 10, "x"]], [[3, 1, "b"], [3, 2, "a"]],
+        [[2, 1, "x"], [3, 1, "x"]]],
+      bugs: [
+        ["Preferred lower urgency", (a, b) => a[0] === b[0] ? priority(a, b) : a[0] < b[0] ? "A" : "B",
+          "Urgency is ordered from highest to lowest."],
+        ["Looked at arrival before urgency", (a, b) => a[1] === b[1] ? priority(a, b) : a[1] < b[1] ? "A" : "B",
+          "Arrival only matters after a tie in urgency."],
+        ["Preferred the newest ticket", (a, b) => a[0] === b[0] && a[1] !== b[1]
+          ? a[1] > b[1] ? "A" : "B" : priority(a, b),
+          "Earlier arrivals win the second comparison."],
+        ["Sorted IDs backward", (a, b) => a[0] === b[0] && a[1] === b[1] ? a[2] >= b[2] ? "A" : "B" : priority(a, b),
+          "Use the alphabetically earlier ID to resolve the last tie."],
+        ["Picked A whenever urgency tied", (a, b) => a[0] === b[0] ? "A" : priority(a, b),
+          "Two more comparisons can still decide the winner."],
       ],
     },
   ];
