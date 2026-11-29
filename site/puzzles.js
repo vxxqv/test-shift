@@ -79,6 +79,12 @@
     return row + "," + (row % 2 === 0 ? offset : width - 1 - offset);
   }
 
+  function workdays(start, duration) {
+    let days = 0;
+    for (let i = 0; i < duration; i++) if ((start + i) % 7 < 5) days++;
+    return days;
+  }
+
   const extras = [
     {
       id: "loot", title: "Goblin loot split", signature: "loot(total, players, seat)",
@@ -378,6 +384,27 @@
         }, "The last column is width minus one."],
         ["Generated a seat outside the grid", (w, h, n) => seat(w, Math.max(h, Math.floor(n / w) + 1), n),
           "The bounds come from the grid, not from the requested index."],
+      ],
+    },
+    {
+      id: "workdays", title: "Weekday roster", signature: "workdays(start, duration)",
+      rules: [
+        "Count Monday through Friday in a run of duration consecutive days, including the start day.",
+        "Start is numbered zero for Monday through six for Sunday. Wrap into later weeks when needed.",
+      ],
+      solve: workdays,
+      inputs: [[6, 3], [5, 1], [0, 0], [0, 7], [4, 9], [2, 2], [1, 14]],
+      bugs: [
+        ["Missed the last day", (s, n) => workdays(s, n - 1),
+          "A three-day span includes a third day."],
+        ["Started on the following day", (s, n) => workdays((s + 1) % 7, n),
+          "The start day is part of the span."],
+        ["Counted every day", (_s, n) => n,
+          "Saturday and Sunday do not contribute."],
+        ["Stopped at the end of the week", (s, n) => Math.max(0, Math.min(s + n, 5) - s),
+          "The weekdays after a weekend are still inside a long span."],
+        ["Included Saturday", (s, n) => n - Array.from({ length: n }, (_, i) => (s + i) % 7).filter(day => day === 6).length,
+          "Saturday is also a weekend day."],
       ],
     },
   ];
