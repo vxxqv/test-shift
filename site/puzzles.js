@@ -51,6 +51,16 @@
 
   const median = readings => averageMiddle([...readings].sort((a, b) => a - b));
 
+  function longest(text, symbol) {
+    let best = 0;
+    let run = 0;
+    for (const character of text) {
+      run = character === symbol ? run + 1 : 0;
+      best = Math.max(best, run);
+    }
+    return best;
+  }
+
   const extras = [
     {
       id: "loot", title: "Goblin loot split", signature: "loot(total, players, seat)",
@@ -248,6 +258,35 @@
           "A median can have a fractional part."],
         ["Used zero for missing data", r => median(r) ?? 0,
           "An absent reading is represented by null."],
+      ],
+    },
+    {
+      id: "run", title: "Long signal", signature: "longest(text, symbol)",
+      rules: [
+        "Return the length of the longest consecutive run of symbol in text.",
+        "Any other character breaks a run. If there are no matches, return zero.",
+      ],
+      solve: longest,
+      inputs: [["aaabaaaa", "a"], ["bbbba", "a"], ["x", "a"], ["aba", "a"], ["qqqq", "q"], ["", "x"], ["aabbbaa", "b"]],
+      bugs: [
+        ["Counted all matching symbols", (t, s) => [...t].filter(c => c === s).length,
+          "Only adjacent symbols belong to the same run."],
+        ["Accepted any repeating character", t => Math.max(0, ...(t.match(/(.)\1*/g) ?? []).map(run => run.length)),
+          "A repeated character other than the target is irrelevant."],
+        ["Ignored the final run", (t, s) => {
+          let end = t.length;
+          while (end > 0 && t[end - 1] === s) end--;
+          return longest(t.slice(0, end), s);
+        }, "A trailing run counts just like a run in the middle."],
+        ["Stopped after the first run", (t, s) => {
+          const start = t.indexOf(s);
+          if (start < 0) return 0;
+          let end = start;
+          while (t[end] === s) end++;
+          return end - start;
+        }, "The longest run may come later."],
+        ["Required at least two matches", (t, s) => longest(t, s) === 1 ? 0 : longest(t, s),
+          "A single matching symbol is a run of length one."],
       ],
     },
   ];
