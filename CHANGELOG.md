@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.1
+
+- At midnight in Dubai, an open tab labels the previous puzzle as archived
+  and announces the new daily puzzle. The current selection and results stay
+  available, and links retain the previous puzzle's date.
+
 ## v0.2.0
 
 - Added 14 puzzles and a 21-day rotation starting November 30, 2026. The
