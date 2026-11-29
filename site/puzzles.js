@@ -85,6 +85,10 @@
     return days;
   }
 
+  function change(cents) {
+    return Math.floor(cents / 10) + Math.floor(cents % 10 / 5) + cents % 5;
+  }
+
   const extras = [
     {
       id: "loot", title: "Goblin loot split", signature: "loot(total, players, seat)",
@@ -405,6 +409,27 @@
           "The weekdays after a weekend are still inside a long span."],
         ["Included Saturday", (s, n) => n - Array.from({ length: n }, (_, i) => (s + i) % 7).filter(day => day === 6).length,
           "Saturday is also a weekend day."],
+      ],
+    },
+    {
+      id: "coins", title: "Exact change", signature: "change(cents)",
+      rules: [
+        "Pay exactly cents using any number of 10-, 5- and 1-cent coins.",
+        "Return the fewest coins needed. Zero cents needs zero coins.",
+      ],
+      solve: change,
+      inputs: [[26], [4], [0], [10], [15], [9], [21]],
+      bugs: [
+        ["Ran out of dimes after one", n => n >= 10 ? 1 + Math.floor((n - 10) / 5) + n % 5 : change(n),
+          "Use more than one 10-cent coin when possible."],
+        ["Skipped nickels", n => Math.floor(n / 10) + n % 10,
+          "A 5-cent coin can replace five pennies."],
+        ["Paid without using pennies", n => Math.floor(n / 10) + Math.floor(n % 10 / 5),
+          "Exact change still needs the leftover pennies."],
+        ["Rounded up to a dime", n => Math.ceil(n / 10),
+          "Paying more than the price is outside the contract."],
+        ["Returned one coin for zero", n => Math.max(1, change(n)),
+          "No coins are needed to pay nothing."],
       ],
     },
   ];
