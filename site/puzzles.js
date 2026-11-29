@@ -30,6 +30,19 @@
     return endA - startA + endB - startB - overlap;
   }
 
+  function boxes(weights, capacity) {
+    let count = weights.length ? 1 : 0;
+    let load = 0;
+    for (const weight of weights) {
+      if (load + weight > capacity) {
+        count++;
+        load = 0;
+      }
+      load += weight;
+    }
+    return count;
+  }
+
   const extras = [
     {
       id: "loot", title: "Goblin loot split", signature: "loot(total, players, seat)",
@@ -163,6 +176,49 @@
           "An overlap begins at whichever start position is later."],
         ["Dropped all of the second segment", (a, b, c, d) => Math.min(b, d) > Math.max(a, c) ? b - a : trail(a, b, c, d),
           "Partial overlaps still leave new distance for the second crew."],
+      ],
+    },
+    {
+      id: "boxes", title: "Packing robot", signature: "boxes(weights, capacity)",
+      rules: [
+        "Pack the items in order. Fill the current box until the next item would exceed its capacity, then start a new one.",
+        "Each item fits in one box. Return the boxes used. With no items, return zero.",
+      ],
+      solve: boxes,
+      inputs: [[[2, 3, 5], 5], [[4, 4, 2, 2], 6], [[5, 5, 1, 1, 3], 6], [[7, 3, 3, 7], 10],
+        [[], 5], [[4, 4, 4], 6], [[1, 6, 1, 1, 6, 1], 8]],
+      bugs: [
+        ["Rejected exact fits", (w, cap) => {
+          let used = w.length ? 1 : 0;
+          let load = 0;
+          for (const n of w) {
+            if (load && load + n >= cap) {
+              used++;
+              load = 0;
+            }
+            load += n;
+          }
+          return used;
+        }, "An item that makes the box exactly full can go in it."],
+        ["Forgot the first item in each new box", (w, cap) => {
+          let used = w.length ? 1 : 0;
+          let load = 0;
+          for (const n of w) {
+            if (load + n > cap) {
+              used++;
+              load = 0;
+            } else {
+              load += n;
+            }
+          }
+          return used;
+        }, "The item that triggers a new box belongs inside it."],
+        ["Reordered the shipment", (w, cap) => boxes([...w].sort((a, b) => a - b), cap),
+          "The items stay in their original order."],
+        ["Divided the total weight by capacity", (w, cap) => Math.ceil(w.reduce((a, b) => a + b, 0) / cap),
+          "Unfilled space in separate boxes cannot be combined."],
+        ["Opened a box for no items", (w, cap) => Math.max(1, boxes(w, cap)),
+          "An empty shipment does not need a box."],
       ],
     },
   ];
