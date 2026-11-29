@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0e1420">
+  <meta name="description" content="A daily debugging puzzle. Pick three test inputs and find five hidden bugs.">
+  <title>Test Shift · Daily debugging puzzle</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./engine.js"></script>
+  <script defer src="./game.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="frame nav">
+      <a class="brand" href="./"><span class="signal" aria-hidden="true"></span>Test Shift</a>
+      <div class="mode"><label for="mode">Puzzle</label><select id="mode"></select></div>
+    </div>
+  </header>
+  <main class="frame">
+    <section class="intro" aria-labelledby="heading">
+      <div class="intro-copy">
+        <p id="shift" class="shift"></p>
+        <h1 id="heading">Catch the<br> hidden bugs<span>.</span></h1>
+        <p>Pick up to three inputs that make the faulty code disagree with the spec.</p>
+      </div>
+      <div class="hero-image" aria-hidden="true"></div>
+    </section>
+    <div class="workbench">
+      <section class="brief" aria-labelledby="puzzle-title">
+        <p class="label">Function spec</p>
+        <h2 id="puzzle-title"></h2>
+        <code id="signature"></code>
+        <ul id="rules"></ul>
+      </section>
+      <section class="inputs" aria-labelledby="inputs-title">
+        <div class="input-head"><h2 id="inputs-title">Test inputs</h2><output id="budget" aria-live="polite"></output></div>
+        <div id="cases" class="case-grid" role="group" aria-label="Choose tests"></div>
+        <div class="actions">
+          <button id="run" class="primary" type="button" disabled>Run tests</button>
+          <button id="restart" type="button" hidden>Try again</button>
+        </div>
+      </section>
+    </div>
+    <section id="results" class="results" aria-labelledby="score" hidden tabindex="-1">
+      <div class="result-head">
+        <div><h2 id="score"></h2><p id="record"></p></div>
+        <button id="share" type="button">Copy result</button>
+      </div>
+      <p id="share-status" role="status"></p>
+      <textarea id="share-copy" aria-label="Share this result" readonly hidden></textarea>
+      <ul id="findings" class="findings"></ul>
+    </section>
+    <footer>Daily puzzle changes at midnight in Dubai. <a href="https://github.com/vxxqv/test-shift">Source on GitHub</a></footer>
+  </main>
+</body>
+</html>
