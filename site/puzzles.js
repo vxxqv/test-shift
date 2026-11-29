@@ -66,6 +66,12 @@
       index < start || index >= start + width ? lamp : lamp === "#" ? "." : "#").join("");
   }
 
+  function firstUnique(labels) {
+    const counts = new Map();
+    for (const label of labels) counts.set(label, (counts.get(label) ?? 0) + 1);
+    return labels.findIndex(label => counts.get(label) === 1);
+  }
+
   const extras = [
     {
       id: "loot", title: "Goblin loot split", signature: "loot(total, players, seat)",
@@ -313,6 +319,32 @@
           "The start position belongs to the interval."],
         ["Left the final lamp untouched", (r, s, n) => r ? panel(r, s, n).slice(0, -1) + r.at(-1) : "",
           "The final lamp can be selected like any other lamp."],
+      ],
+    },
+    {
+      id: "unique", title: "Lost property tags", signature: "firstUnique(labels)",
+      rules: [
+        "Return the zero-based index of the first label that appears exactly once anywhere in the list.",
+        "Labels are case-sensitive. Return -1 if all labels repeat or the list is empty.",
+      ],
+      solve: firstUnique,
+      inputs: [[["a", "A", "b", "b", "c", "a"]], [["a", "b", "b"]], [["x", "x"]],
+        [["A", "a"]], [["u"]], [[]], [["b", "a", "b", "c"]]],
+      bugs: [
+        ["Skipped the first label", a => {
+          const winner = firstUnique(a);
+          return winner === 0 ? 1 : winner;
+        }, "Index zero is a valid answer."],
+        ["Returned the last unique label", a => {
+          const winner = firstUnique([...a].reverse());
+          return winner < 0 ? -1 : a.length - 1 - winner;
+        }, "If several labels are unique, the one with the smallest index wins."],
+        ["Ignored letter case", a => firstUnique(a.map(s => s.toLowerCase())),
+          "An uppercase label is distinct from a lowercase one."],
+        ["Only checked adjacent duplicates", a => a.findIndex((label, i) => a[i - 1] !== label && a[i + 1] !== label),
+          "Two copies can be far apart and still count as duplicates."],
+        ["Defaulted to index zero", a => Math.max(0, firstUnique(a)),
+          "Use -1 when there is no unique label."],
       ],
     },
   ];
