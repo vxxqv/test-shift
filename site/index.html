@@ -95,5 +95,15 @@
     <ul id="archive-list" class="archive-list"></ul>
     <button id="older" class="text-button" type="button">Load earlier dates</button>
   </dialog>
+  <!-- Cloudflare Web Analytics -->
+  <script>
+    if (location.hostname === "test-shift-pi.vercel.app") {
+      const beacon = document.createElement("script");
+      beacon.type = "module";
+      beacon.src = "https://static.cloudflareinsights.com/beacon.min.js";
+      beacon.dataset.cfBeacon = '{"token":"729e26313bbe4496811cceafa3643fca"}';
+      document.body.append(beacon);
+    }
+  </script>
 </body>
 </html>
