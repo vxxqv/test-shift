@@ -20,6 +20,11 @@
     return a[2] <= b[2] ? "A" : "B";
   }
 
+  function checksum(digits) {
+    const weighted = digits.reduce((sum, digit, index) => sum + digit * (index % 2 === 0 ? 3 : 1), 0);
+    return (10 - weighted % 10) % 10;
+  }
+
   const extras = [
     {
       id: "loot", title: "Goblin loot split", signature: "loot(total, players, seat)",
@@ -111,6 +116,27 @@
           "Use the alphabetically earlier ID to resolve the last tie."],
         ["Picked A whenever urgency tied", (a, b) => a[0] === b[0] ? "A" : priority(a, b),
           "Two more comparisons can still decide the winner."],
+      ],
+    },
+    {
+      id: "barcode", title: "Scanner check digit", signature: "checksum(digits)",
+      rules: [
+        "Multiply digits by alternating weights of 3 and 1, starting with 3 from the left. Add the results.",
+        "Return how much you must add to reach a multiple of 10. An exact multiple needs zero.",
+      ],
+      solve: checksum,
+      inputs: [[[4, 0, 2]], [[0]], [[1]], [[9, 9, 9]], [[3, 1]], [[8, 2, 3, 1]], [[5, 5]]],
+      bugs: [
+        ["Started with weight one", digits => checksum([0, ...digits]),
+          "The first position uses weight three."],
+        ["Ignored position weights", digits => (10 - digits.reduce((sum, n) => sum + n, 0) % 10) % 10,
+          "Every other digit contributes three times its value."],
+        ["Returned ten for a perfect multiple", digits => checksum(digits) || 10,
+          "A check digit is zero through nine."],
+        ["Returned the remainder", digits => (10 - checksum(digits)) % 10,
+          "The amount missing from the next multiple is the complement of the remainder."],
+        ["Dropped the first digit", digits => checksum(digits.slice(1)),
+          "All digits participate in the weighted sum."],
       ],
     },
   ];
