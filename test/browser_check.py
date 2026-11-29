@@ -1,0 +1,144 @@
+from functools import partial
+from datetime import datetime, timezone
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from urllib.parse import urljoin
+import os
+
+from playwright.sync_api import expect, sync_playwright
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, _format, *_args):
+        pass
+
+
+site_dir = Path(__file__).resolve().parents[1] / "site"
+screens_path = os.environ.get("TEST_SHIFT_SCREENSHOTS")
+screens = Path(screens_path) if screens_path else None
+fixed_time = datetime(2026, 12, 3, 8, tzinfo=timezone.utc)
+
+with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=site_dir)) as server:
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    local = f"http://localhost:{server.server_port}/"
+    origin = os.environ.get("TEST_SHIFT_QA_URL", local)
+    errors = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome")
+        page = browser.new_page(viewport={"width": 1440, "height": 960})
+        page.clock.set_fixed_time(fixed_time)
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=origin)
+        page.goto(urljoin(origin, "?practice=invoice"), wait_until="networkidle")
+        expect(page.locator("#puzzle-title")).to_have_text("Invoice cents")
+        expect(page.locator("#run")).to_be_disabled()
+        assert page.request.get(urljoin(origin, "assets/circuit-board.jpg")).ok
+        expect(page.locator("#mode option")).to_have_count(21)
+        expect(page.locator("#practice")).to_have_attribute("aria-pressed", "true")
+        if screens:
+            page.screenshot(path=screens / "Test Shift desktop.png")
+        page.locator("#copy-puzzle").click()
+        expect(page.locator("#puzzle-status")).to_have_text("Puzzle link copied.")
+        assert page.evaluate("navigator.clipboard.readText()").endswith("?practice=invoice")
+
+        choices = page.locator("#cases button")
+        expect(choices).to_have_count(7)
+        choices.nth(2).focus()
+        page.keyboard.press("Space")
+        expect(choices.nth(2)).to_have_attribute("aria-pressed", "true")
+        choices.nth(3).click()
+        choices.nth(5).click()
+        expect(page.locator("#budget")).to_have_text("3 / 3 selected")
+        expect(choices.nth(0)).to_be_disabled()
+        page.locator("#run").click()
+        expect(page.locator("#results")).to_be_focused()
+        expect(page.locator("#score")).to_have_text("5 of 5 bugs caught")
+        expect(page.locator("#findings .caught")).to_have_count(5)
+        expect(page.locator("#coverage thead th")).to_have_count(4)
+        expect(page.locator("#coverage .matrix-hit")).not_to_have_count(0)
+        page.get_by_role("button", name="Missed quantity boundary").click()
+        expect(page.locator("#finding-0")).to_have_attribute("open", "")
+        expect(page.locator("#finding-0")).to_contain_text("Expected 404 · Got 505")
+        expect(page.locator("#solution ul")).to_be_hidden()
+        page.locator("#solution summary").click()
+        expect(page.locator("#solution-cases li")).to_have_count(3)
+        if screens:
+            page.screenshot(path=screens / "Test Shift results.png", full_page=True)
+        page.locator("#share").click()
+        expect(page.locator("#share-status")).to_have_text("Result copied.")
+        clip = page.evaluate("navigator.clipboard.readText()")
+        assert "5/5 bugs caught in 3 tests" in clip
+        assert clip.endswith("?practice=invoice")
+
+        page.locator("#restart").click()
+        expect(page.locator("#results")).to_be_hidden()
+        expect(choices.first).to_be_focused()
+        page.reload()
+        choices.first.click()
+        page.locator("#run").click()
+        expect(page.locator("#daily-status")).to_have_text("Best 5/5 in 3 tests")
+
+        page.goto(urljoin(origin, "?date=2026-11-23"))
+        expect(page.locator("#shift")).to_have_text("Archive puzzle · Nov 23, 2026")
+        page.locator("#daily").click()
+        assert page.url == origin
+        day_plan = page.evaluate("TestShift.bestPlan(TestShift.puzzleFor(TestShift.dayKey())).plan")
+        for index in day_plan:
+            choices.nth(index).click()
+        page.locator("#run").click()
+        expect(page.locator("#daily-status")).to_contain_text("First run 5/5")
+        page.locator("#archive-toggle").click()
+        expect(page.get_by_role("dialog")).to_be_visible()
+        expect(page.locator("#archive-streak")).to_have_text("1-day streak of full clears")
+        expect(page.locator("#archive-list li")).to_have_count(7)
+        if screens:
+            page.screenshot(path=screens / "Test Shift archive.png")
+        page.locator("#older").click()
+        expect(page.locator("#archive-list li")).to_have_count(14)
+        page.locator("#archive-list button").nth(8).click()
+        expect(page.get_by_role("dialog")).to_be_hidden()
+        expect(page.locator("#shift")).to_contain_text("Archive puzzle")
+        assert "?date=" in page.url
+        page.locator("#practice").click()
+        page.locator("#mode").select_option("loot")
+        expect(page.locator("#puzzle-title")).to_have_text("Goblin loot split")
+
+        mobile = browser.new_page(viewport={"width": 390, "height": 844},
+                                  is_mobile=True, has_touch=True, reduced_motion="reduce")
+        mobile.clock.set_fixed_time(fixed_time)
+        mobile.on("pageerror", lambda error: errors.append(str(error)))
+        mobile.goto(urljoin(origin, "?practice=window"), wait_until="networkidle")
+        expect(mobile.locator("#puzzle-title")).to_have_text("Event window")
+        assert mobile.evaluate("document.documentElement.scrollWidth === innerWidth")
+        assert mobile.eval_on_selector(".hero-image", "el => getComputedStyle(el, '::after').animationName") == "none"
+        if screens:
+            mobile.screenshot(path=screens / "Test Shift mobile.png", full_page=True)
+        mobile.locator("#cases button").nth(2).tap()
+        mobile.locator("#run").tap()
+        expect(mobile.locator("#results")).to_be_visible()
+        assert mobile.eval_on_selector("#results", "el => getComputedStyle(el).animationName") == "none"
+        mobile.set_viewport_size({"width": 320, "height": 640})
+        assert mobile.evaluate("document.documentElement.scrollWidth === innerWidth")
+        mobile.locator("#archive-toggle").tap()
+        expect(mobile.get_by_role("dialog")).to_be_visible()
+        mobile.get_by_role("button", name="Close archive").tap()
+        expect(mobile.get_by_role("dialog")).to_be_hidden()
+
+        offline = browser.new_page()
+        offline.add_init_script("Object.defineProperty(navigator, 'clipboard', {value: undefined});")
+        offline.goto(origin)
+        offline.locator("#copy-puzzle").click()
+        expect(offline.locator("#puzzle-link")).to_be_focused()
+        expect(offline.locator("#puzzle-status")).to_have_text("Copy the selected text.")
+        if screens:
+            social = browser.new_page(viewport={"width": 1200, "height": 630}, reduced_motion="reduce")
+            social.goto(urljoin(origin, "?practice=loot"), wait_until="networkidle")
+            social.screenshot(path=screens / "Test Shift link preview.jpg", type="jpeg", quality=82)
+        assert not errors, errors
+        browser.close()
+    server.shutdown()
+    thread.join()
+
+print("Browser checks passed: keyboard controls, coverage, optimal set, sharing, first-run records, archive, mobile, and reduced motion")
