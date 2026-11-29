@@ -72,6 +72,13 @@
     return labels.findIndex(label => counts.get(label) === 1);
   }
 
+  function seat(width, height, index) {
+    if (index < 0 || index >= width * height) return null;
+    const row = Math.floor(index / width);
+    const offset = index % width;
+    return row + "," + (row % 2 === 0 ? offset : width - 1 - offset);
+  }
+
   const extras = [
     {
       id: "loot", title: "Goblin loot split", signature: "loot(total, players, seat)",
@@ -345,6 +352,32 @@
           "Two copies can be far apart and still count as duplicates."],
         ["Defaulted to index zero", a => Math.max(0, firstUnique(a)),
           "Use -1 when there is no unique label."],
+      ],
+    },
+    {
+      id: "seat", title: "Zigzag seat map", signature: "seat(width, height, index)",
+      rules: [
+        "Number seats by row. Even rows go left to right, odd rows go right to left. Row and column numbers start at zero.",
+        "Return the location as row,column. Return null if the index is outside the grid.",
+      ],
+      solve: seat,
+      inputs: [[4, 3, 4], [4, 3, 12], [3, 4, 0], [3, 2, -1], [3, 3, 5], [1, 5, 4], [5, 3, 13]],
+      bugs: [
+        ["Numbered all rows left to right", (w, h, n) => seat(w, h, n) === null ? null : Math.floor(n / w) + "," + n % w,
+          "Odd rows reverse direction."],
+        ["Reversed even rows", (w, h, n) => {
+          if (seat(w, h, n) === null) return null;
+          const row = Math.floor(n / w);
+          return row + "," + (row % 2 === 0 ? w - 1 - n % w : n % w);
+        }, "Row zero starts at the left edge."],
+        ["Used the height as row width", (w, h, n) => seat(h, w, n),
+          "The width determines how many seats there are per row."],
+        ["Reversed one column too far", (w, h, n) => {
+          const row = Math.floor(n / w);
+          return row % 2 === 0 || seat(w, h, n) === null ? seat(w, h, n) : row + "," + (w - n % w);
+        }, "The last column is width minus one."],
+        ["Generated a seat outside the grid", (w, h, n) => seat(w, Math.max(h, Math.floor(n / w) + 1), n),
+          "The bounds come from the grid, not from the requested index."],
       ],
     },
   ];
