@@ -334,6 +334,14 @@ footer a { margin-left: auto; }
 }
 
 @media (max-width: 24rem) {
+  .nav { flex-wrap: wrap; padding-block: .3rem; }
+  .views { margin-left: auto; }
+  .actions { flex-wrap: wrap; }
+  .workbench, .case-grid { grid-template-columns: minmax(0, 1fr); }
+  .brief, .results, .matrix-link { overflow-wrap: anywhere; }
+  .coverage-table { table-layout: fixed; }
+  .coverage-table th:not(:first-child) { width: 17%; }
+  .coverage-table th, .coverage-table td { padding-inline: .12rem; }
   .view { padding: .35rem .36rem; }
   .brand { font-size: 1.05rem; }
 }
