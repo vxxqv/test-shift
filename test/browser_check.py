@@ -30,7 +30,10 @@ def check_test_review(browser, origin):
         expect(page.locator("#score")).to_have_text("3 of 5 bugs caught")
         page.locator("#review summary").press("Enter")
         expect(page.locator("#contributions")).to_contain_text("3 unique")
-        assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth === innerWidth"), page.evaluate(
+            "Array.from(document.querySelectorAll('*')).filter(el => el.getBoundingClientRect().right > innerWidth)"
+            ".map(el => [el.tagName, el.className, el.getBoundingClientRect().right])"
+        )
         page.locator("#apply-edit").press("Enter")
         expect(page.locator("#run")).to_be_focused()
         expect(page.locator("#results")).to_be_hidden()
@@ -44,7 +47,10 @@ def check_test_review(browser, origin):
         page.locator("#review summary").click()
         expect(page.locator("#score")).to_have_text("5 of 5 bugs caught")
         expect(page.locator("#apply-edit")).to_be_hidden()
-        assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth === innerWidth"), page.evaluate(
+            "Array.from(document.querySelectorAll('*')).filter(el => el.getBoundingClientRect().right > innerWidth)"
+            ".map(el => [el.tagName, el.className, el.getBoundingClientRect().right])"
+        )
         page.locator("#mode").select_option("clip")
         expect(page.locator("#review")).to_be_hidden()
         expect(page.locator("#puzzle-title")).to_have_text("Emoji ticker")
