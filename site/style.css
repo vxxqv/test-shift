@@ -247,6 +247,20 @@ code { font-family: var(--mono); }
 .witness { display: flex; flex-wrap: wrap; align-items: baseline; gap: .28rem .65rem; margin: 0 .7rem .6rem 1.35rem; font-size: .8rem; color: var(--muted); }
 .witness code { overflow-wrap: anywhere; color: var(--blue); }
 .solution { margin-top: .9rem; padding: .7rem .85rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--panel); }
+#review { border-left: 3px solid var(--accent); }
+#review p { color: var(--muted); font-size: .9rem; }
+#review #contributions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: .55rem;
+  list-style: none;
+  padding: 0;
+  margin: .8rem 0;
+}
+#contributions li { padding: .7rem; border-radius: .4rem; background: var(--surface); }
+#contributions strong { display: block; font: .8rem/1.5 var(--mono); color: var(--accent); }
+#contributions span { display: block; margin-top: .28rem; font-size: .84rem; }
+#apply-edit { margin-top: .6rem; }
 .solution summary { cursor: pointer; color: var(--blue); }
 .solution p { margin-top: .55rem; }
 .solution ul { margin: .4rem 0 0; padding-left: 1.25rem; }
