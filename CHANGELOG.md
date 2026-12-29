@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.0
+
+- Review catches unique to each selected input after a run.
+- Try a suggested addition, swap or removal without recording another score until you run the new set.
+- Play three new practice puzzles covering Unicode, billing boundaries and dense ranking. Existing daily and archive links stay on the same schedule.
+
+See the [review walkthrough](docs/review.md).
+
 ## v0.2.3
 
 - Preserve selected tests, results, and open result details when reopening the same Daily or Practice challenge.
