@@ -20,6 +20,36 @@ screens = Path(screens_path) if screens_path else None
 fixed_time = datetime(2026, 12, 3, 8, tzinfo=timezone.utc)
 
 
+def check_test_review(browser, origin):
+    page = browser.new_page(viewport={"width": 320, "height": 680})
+    with page.context:
+        page.goto(urljoin(origin, "?practice=podium"))
+        choices = page.locator("#cases button")
+        choices.nth(1).press("Space")
+        page.locator("#run").click()
+        expect(page.locator("#score")).to_have_text("3 of 5 bugs caught")
+        page.locator("#review summary").press("Enter")
+        expect(page.locator("#contributions")).to_contain_text("3 unique")
+        assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+        page.locator("#apply-edit").press("Enter")
+        expect(page.locator("#run")).to_be_focused()
+        expect(page.locator("#results")).to_be_hidden()
+        expect(page.locator("#budget")).to_have_text("2 / 3 selected")
+        expect(page.locator("#daily-status")).to_contain_text("Best 3/5")
+        page.locator("#run").press("Enter")
+        expect(page.locator("#score")).to_have_text("4 of 5 bugs caught")
+        page.locator("#review summary").click()
+        page.locator("#apply-edit").click()
+        page.locator("#run").click()
+        page.locator("#review summary").click()
+        expect(page.locator("#score")).to_have_text("5 of 5 bugs caught")
+        expect(page.locator("#apply-edit")).to_be_hidden()
+        assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+        page.locator("#mode").select_option("clip")
+        expect(page.locator("#review")).to_be_hidden()
+        expect(page.locator("#puzzle-title")).to_have_text("Emoji ticker")
+
+
 def check_copy_handoff(browser, origin):
     page = browser.new_page()
     with page.context:
@@ -147,6 +177,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=site_
         check_copy_handoff(browser, origin)
         check_midnight_handoff(browser, origin)
         check_reopening_challenge(browser, origin)
+        check_test_review(browser, origin)
         page = browser.new_page(viewport={"width": 1440, "height": 960})
         page.clock.set_fixed_time(fixed_time)
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -155,7 +186,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=site_
         expect(page.locator("#puzzle-title")).to_have_text("Invoice cents")
         expect(page.locator("#run")).to_be_disabled()
         assert page.request.get(urljoin(origin, "assets/circuit-board.jpg")).ok
-        expect(page.locator("#mode option")).to_have_count(21)
+        expect(page.locator("#mode option")).to_have_count(24)
         expect(page.locator("#practice")).to_have_attribute("aria-pressed", "true")
         if screens:
             page.screenshot(path=screens / "Test Shift desktop.png")
@@ -264,4 +295,4 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=site_
     server.shutdown()
     thread.join()
 
-print("Browser checks passed: midnight handoff, keyboard controls, reopening a challenge, coverage, optimal set, sharing, first-run records, archive, mobile, and reduced motion")
+print("Browser checks passed: test review, midnight handoff, keyboard controls, reopening a challenge, coverage, optimal set, sharing, first-run records, archive, mobile, and reduced motion")
