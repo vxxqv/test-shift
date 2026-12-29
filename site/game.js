@@ -134,6 +134,7 @@
     puzzleLink.hidden = true;
     puzzleStatus.textContent = "";
     element("solution").open = false;
+    element("review").open = false;
     updateSelection();
     if (focus) cases.querySelector("button").focus();
   }
@@ -253,6 +254,12 @@
       ? "You found every bug with the minimum number of tests."
       : "All " + target.caught + " bugs can be caught in " + testsLabel(target.tests) + ".";
     window.TestShiftReport.render(element("coverage"), element("findings"), findings, callWith, formatValue);
+    window.TestShiftDebrief.render(puzzle, ordered, plan => {
+      reset();
+      for (const index of plan) selection.add(index);
+      updateSelection();
+      run.focus();
+    });
     element("solution-description").textContent = "This set catches all " + target.caught
       + " bugs in " + testsLabel(target.tests) + ".";
     element("solution-cases").replaceChildren(...target.plan.map(index => {
@@ -292,13 +299,16 @@
   const groups = {
     start: make("optgroup"),
     more: make("optgroup"),
+    workshop: make("optgroup"),
   };
   groups.start.label = "Start with these";
   groups.more.label = "More puzzles";
+  groups.workshop.label = "Practice workshop";
   for (const [index, item] of puzzles.entries()) {
-    (index < 7 ? groups.start : groups.more).append(new Option(item.title, item.id));
+    const group = window.TestShiftWorkshop.includes(item) ? groups.workshop : index < 7 ? groups.start : groups.more;
+    group.append(new Option(item.title, item.id));
   }
-  mode.append(groups.start, groups.more);
+  mode.append(groups.start, groups.more, groups.workshop);
   const query = new URLSearchParams(location.search);
   const requested = query.get("date");
   const requestedPractice = puzzles.find(item => item.id === query.get("practice"));

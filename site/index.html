@@ -15,7 +15,10 @@
   <link rel="icon" href="./assets/favicon.png" type="image/png">
   <link rel="stylesheet" href="./style.css">
   <script defer src="./puzzles.js"></script>
+  <script defer src="./workshop.js"></script>
   <script defer src="./engine.js"></script>
+  <script defer src="./review.js"></script>
+  <script defer src="./debrief.js"></script>
   <script defer src="./journal.js"></script>
   <script defer src="./report.js"></script>
   <script defer src="./game.js"></script>
@@ -77,6 +80,13 @@
       <p id="share-status" role="status"></p>
       <textarea id="share-copy" aria-label="Share this result" readonly hidden></textarea>
       <div id="coverage" class="coverage"></div>
+      <details id="review" class="solution">
+        <summary>Review my tests</summary>
+        <p>Unique catches are bugs you would miss if you removed that input.</p>
+        <ul id="contributions"></ul>
+        <p id="suggestion"></p>
+        <button id="apply-edit" type="button" hidden>Try this edit</button>
+      </details>
       <ul id="findings" class="findings"></ul>
       <details id="solution" class="solution">
         <summary>Reveal an optimal test set</summary>
