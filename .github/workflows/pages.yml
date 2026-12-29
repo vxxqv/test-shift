@@ -22,6 +22,7 @@ jobs:
           node-version: 24
       - run: node --check site/game.js
       - run: node --check site/report.js
+      - run: node --check site/debrief.js
       - run: node --test
 
   browser:
