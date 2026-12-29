@@ -168,7 +168,8 @@
     },
   ];
   const addedPuzzles = typeof module === "object" && module.exports ? require("./puzzles.js") : scope.TestShiftExtra;
-  const puzzles = [...originalPuzzles, ...addedPuzzles];
+  const workshop = typeof module === "object" && module.exports ? require("./workshop.js") : scope.TestShiftWorkshop;
+  const puzzles = [...originalPuzzles, ...addedPuzzles, ...workshop];
   const expandedRotation = [...addedPuzzles, ...originalPuzzles];
   const cutoverDay = Date.parse("2026-11-30T00:00:00Z") / 86_400_000;
   const budget = 3;
