@@ -16,8 +16,17 @@ bugs visible.
    to compare its actual output with the expected result. Reveal one
    optimal set if you want to see the fewest inputs that could work.
 
-There are 21 practice puzzles, including a goblin loot split, an overnight
-curfew, a packing robot, and a zigzag seat map. The daily rotation changes at
+4. Open **Review my tests** to see which bugs only one input caught.
+   Try a suggested edit, adjust the selection, then run it yourself.
+   [Walk through an example](docs/review.md).
+
+There are 24 practice puzzles, including a goblin loot split, an overnight
+curfew, a packing robot, and a zigzag seat map. The practice workshop adds
+[Emoji ticker](https://test-shift-pi.vercel.app/?practice=clip),
+[Arcade timer](https://test-shift-pi.vercel.app/?practice=meter) and
+[Tournament podium](https://test-shift-pi.vercel.app/?practice=podium).
+
+The 21-puzzle daily rotation changes at
 midnight in Dubai. Open **Archive** to play an earlier date, or copy a puzzle
 link before playing so a friend gets the same inputs.
 
@@ -37,7 +46,7 @@ node --test
 ```
 
 The browser regression check uses Python and Google Chrome. It exercises
-keyboard input, the coverage report, result sharing, archived dates, saved
+keyboard input, suggested edits, the coverage report, result sharing, archived dates, saved
 scores, and the mobile layout.
 
 ```sh
